@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Электронная очередь</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+html,body{height:100%;margin:0}
+*{box-sizing:border-box}
+body{background:#0a1f4d;color:#fff;font:16px/1.3 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;display:flex;flex-direction:column}
+.top{display:flex;justify-content:space-between;align-items:center;padding:10px 18px;background:#0d4cd3;font-weight:700}
+.top small{display:block;font-weight:400;opacity:.85}
+#clock{font-size:26px;font-variant-numeric:tabular-nums}
+.ctl{display:flex;gap:8px;padding:10px 14px;background:#13306e;flex-wrap:wrap}
+.ctl input{flex:1;min-width:110px;padding:12px;border-radius:10px;border:0;font:inherit;background:#fff;color:#111}
+.ctl button{border:0;border-radius:10px;padding:12px 16px;font:600 16px inherit;font-family:inherit;background:#2a73ff;color:#fff;cursor:pointer}
+.ctl .g{background:#ffffff22}
+.cols{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:14px;min-height:0}
+.col{border-radius:16px;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+.col h2{margin:0;padding:12px 16px;font-size:clamp(20px,3.4vw,34px);text-transform:uppercase;letter-spacing:.04em}
+.w{background:#102a63}.w h2{background:#e0a800;color:#1a1400}
+.i{background:#102a63}.i h2{background:#1f9d55}
+.list{flex:1;overflow:auto;padding:8px}
+.t{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;margin:6px 0;border-radius:12px;background:#ffffff14;font-size:clamp(22px,4vw,44px);font-weight:700;cursor:pointer;user-select:none}
+.t span{font-size:.6em;font-weight:500;opacity:.9;text-align:right}
+.t b{font-variant-numeric:tabular-nums}
+.i .t{background:#1f9d5533;animation:p 1.4s ease-in-out 3}
+@keyframes p{50%{background:#1f9d5599}}
+.x{display:none;border:0;background:#d33;color:#fff;border-radius:8px;padding:4px 10px;font-size:18px;cursor:pointer;margin-left:8px}
+.edit .x{display:inline-block}
+.empty{opacity:.45;padding:18px;font-size:20px}
+@media (max-width:640px) and (orientation:portrait){.cols{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="top"><div>✚ Городская больница № 1<small>Электронная очередь</small></div><div id="clock"></div></div>
+<div class="ctl" id="ctl">
+ <input id="n" placeholder="Талон (А-101)" inputmode="text" autocomplete="off">
+ <input id="r" placeholder="Кабинет" inputmode="text" autocomplete="off">
+ <button onclick="add()">Добавить</button>
+ <button class="g" onclick="clr()">Очистить всё</button>
+ <button class="g" onclick="panel(false)">Скрыть панель</button>
+</div>
+<div class="cols" id="cols">
+ <div class="col w"><h2>Ожидайте</h2><div class="list" id="wl"></div></div>
+ <div class="col i"><h2>Заходите</h2><div class="list" id="il"></div></div>
+</div>
+<script>
+var L=[],edit=true;
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function load(){try{L=JSON.parse(localStorage.getItem("q")||"[]")}catch(e){L=[]}}
+function save(){try{localStorage.setItem("q",JSON.stringify(L))}catch(e){}}
+function draw(){
+ function mk(s,t){var h=L.filter(function(x){return x.s==s}).map(function(x){var i=L.indexOf(x);return '<div class="t" data-i="'+i+'"><b>'+esc(x.n)+'</b><span>кабинет '+esc(x.r)+'<button class="x" data-d="'+i+'">×</button></span></div>'}).join("");return h||'<div class="empty">'+t+'</div>'}
+ $("wl").innerHTML=mk(0,"Нет талонов");$("il").innerHTML=mk(1,"Пока никого")}
+function add(){var n=$("n").value.trim(),r=$("r").value.trim();if(!n||!r)return;L.push({n:n,r:r,s:0});$("n").value="";$("n").focus();save();draw()}
+function clr(){if(L.length&&confirm("Очистить все талоны?")){L=[];save();draw()}}
+function panel(v){edit=v;$("ctl").style.display=v?"flex":"none";document.body.classList.toggle("edit",v);if(!v)toast()}
+function toast(){}
+document.addEventListener("click",function(e){
+ var d=e.target.closest("[data-d]");
+ if(d){L.splice(+d.dataset.d,1);save();draw();return}
+ var t=e.target.closest(".t");
+ if(t&&t.parentNode.id=="wl"){var x=L[+t.dataset.i];x.s=1;L.splice(L.indexOf(x),1);L.push(x);save();draw()}
+});
+$("n").addEventListener("keydown",function(e){if(e.key=="Enter")$("r").focus()});
+$("r").addEventListener("keydown",function(e){if(e.key=="Enter")add()});
+// возврат панели: двойное касание по часам
+$("clock").addEventListener("dblclick",function(){panel(true)});
+$("clock").addEventListener("touchend",function(){var n=Date.now();if(this.l&&n-this.l<400)panel(true);this.l=n});
+function tick(){var d=new Date();$("clock").textContent=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
+setInterval(tick,10000);tick();load();draw();panel(true);
+</script>
+</body>
+</html>
